@@ -1,0 +1,45 @@
+name: Scouting report
+on:
+  workflow_dispatch:
+    inputs:
+      team:
+        description: "Team name or abbreviation (e.g. Chiefs or KC)"
+        required: true
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scout:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.comment.body, '/scout ') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build report
+        env:
+          NEON_LEAGUE: ${{ vars.NEON_LEAGUE }}
+          INPUT_TEAM: ${{ inputs.team }}
+          COMMENT: ${{ github.event.comment.body }}
+        run: |
+          if [ -n "$INPUT_TEAM" ]; then
+            export TEAM="$INPUT_TEAM"
+          else
+            export TEAM="$(printf '%s' "$COMMENT" | head -n1 | tr -d '\r' | sed 's|^/scout ||')"
+          fi
+          python3 scout.py
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scouting-report
+          path: report.md
+      - name: Reply on the issue
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue comment ${{ github.event.issue.number }} --repo "$GITHUB_REPOSITORY" --body-file report.md
