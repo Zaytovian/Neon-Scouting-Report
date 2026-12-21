@@ -1,6 +1,7 @@
 """Madden scouting report from the public NeonSportz API (standard library only)."""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
+import playbook
 
 BASE = "https://neonsportz.com/api/leagues/"
 
@@ -177,8 +178,13 @@ def report(d):
     L += ["", "## How to defend them"]
     L += ["- " + s for s in defense_calls(d, carries, throws + sacks, top, pct(top["rec"], catches) if top else 0,
                                           pct(ints, throws), pct(sacks, throws + sacks))]
+    L += ["", "**Your calls (49ers Defense book):**"] + ["- " + x for x in playbook.picks_def(
+        pct(carries, carries + throws + sacks), pct(top["rec"], catches) if top else 0,
+        pct(ints, throws), pct(sacks, throws + sacks))]
     L += ["", "## How to attack their defense"]
     L += ["- " + s for s in offense_calls(d["oy"] / max(d["oc"], 1), d["op"] / max(d["oa"], 1), a["offTotalSacks"] / n, a["offTotalIntsLost"] / n)]
+    L += ["", "**Your calls (Bills Offense book):**"] + ["- " + x for x in playbook.picks_off(
+        d["oy"] / max(d["oc"], 1), d["op"] / max(d["oa"], 1), a["offTotalSacks"] / n)]
     L += ["", "## Results"] + [f"- Week {w}: {s}-{x} vs {opp}" for w, opp, s, x in d["games"]]
     return "\n".join(L) + "\n"
 
