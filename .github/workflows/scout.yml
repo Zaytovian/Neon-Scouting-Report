@@ -5,6 +5,12 @@ on:
       team:
         description: "Team name or abbreviation (e.g. Chiefs or KC)"
         required: true
+      opp_off_book:
+        description: "Optional: opponent's OFFENSE book if not their own team's (e.g. bills)"
+        required: false
+      opp_def_book:
+        description: "Optional: opponent's DEFENSE book if not their own team's (e.g. vikings)"
+        required: false
   issue_comment:
     types: [created]
 
@@ -24,6 +30,11 @@ jobs:
       - name: Build report
         env:
           NEON_LEAGUE: ${{ vars.NEON_LEAGUE }}
+          MY_TEAM: ${{ vars.MY_TEAM }}
+          MY_OFF_BOOK: ${{ vars.MY_OFF_BOOK }}
+          MY_DEF_BOOK: ${{ vars.MY_DEF_BOOK }}
+          OPP_OFF_BOOK: ${{ inputs.opp_off_book }}
+          OPP_DEF_BOOK: ${{ inputs.opp_def_book }}
           INPUT_TEAM: ${{ inputs.team }}
           COMMENT: ${{ github.event.comment.body }}
         run: |
@@ -33,6 +44,7 @@ jobs:
             export TEAM="$(printf '%s' "$COMMENT" | head -n1 | tr -d '\r' | sed 's|^/scout ||')"
           fi
           python3 scout.py
+          python3 matchup.py
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
