@@ -7,8 +7,8 @@ Optional env:
   MY_TEAM          your team abbreviation (default WAS)
   MY_OFF_BOOK      your offense book key, e.g. bills   (default from playbook_data)
   MY_DEF_BOOK      your defense book key, e.g. 49ers   (default from playbook_data)
-  OPP_OFF_BOOK     override the opponent's offense book (default: their own team's book)
-  OPP_DEF_BOOK     override the opponent's defense book (default: their own team's book)
+  OPP_OFF_BOOK     the opponent\'s offense book: a team, "Same as team", or blank/"Not sure" to skip
+  OPP_DEF_BOOK     the opponent's defense book: same choices
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -99,8 +99,11 @@ def profile(players):
 
 
 def book_for(team_nick, env_name):
+    """The opponent's book, or "" when it wasn't entered (blank or "Not sure")."""
     picked = (os.environ.get(env_name) or "").strip()
-    return plays.key(team_nick if picked.lower() in ("", "same as team") else picked)
+    if picked.lower() in ("", "not sure"):
+        return ""
+    return plays.key(team_nick if picked.lower() == "same as team" else picked)
 
 
 def roster_table(name, p):
@@ -285,11 +288,12 @@ def main():
     mine = profile(roster(root, me["abbrName"])) if me else None
 
     L = ["", "---", "", f"# Matchup plan: {t.get('cityName')} {t.get('nickName')} vs your team", "",
-         f"Assumed books: their offense = **{off_key}**, their defense = **{def_key}**; "
+         f"Books: their offense = **{off_key or 'not entered'}**, their defense = **{def_key or 'not entered'}**; "
          f"yours = **{my_off} offense / {my_def} defense**. "
-         "(If they run different books, pick them in the Run workflow form.)", ""]
-    if not opp_off_mix or not opp_def_mix:
-        L.append(f"_No playbook data for '{off_key}'/'{def_key}', so formation advice is skipped._")
+         "(To add or change theirs, pick them in the Run workflow form.)", ""]
+    missing = [k for k, m in ((off_key, opp_off_mix), (def_key, opp_def_mix)) if k and not m]
+    if missing:
+        L.append(f"_No playbook data for {', '.join(missing)}, so that book's advice is skipped._")
         L.append("")
     L += roster_table(f"{t.get('nickName')}", opp) + [""]
     if mine:
@@ -298,8 +302,12 @@ def main():
         watch = plays.watch_list(books, off_key, my_def, ((opp["qb"] or {}).get("speedRating") or 0) >= 85,
                                  faster_receivers(opp, mine))
         if watch:
-            L += ["### Plays to watch for", "",
-                  "_These plays are in the book. The league data doesn't show how often they call them._", ""] + watch
+            if books.get(off_key, {}).get("off"):
+                L += ["### Plays to watch for", "",
+                      "_These plays are in the book. The league data doesn't show how often they call them._", ""] + watch
+            else:
+                L += ["### Your calls by situation", "",
+                      "_Their offense playbook wasn't entered, so these are general calls from your own book._", ""] + watch
         L += ["## How to attack their defense (your book + roster)", ""] + \
             ["- " + x for x in attack(opp, mine, opp_def_mix, my_off_mix, my_off, scouted)] + [""]
         calls = plays.attack_list(books, my_off, avg(opp["cb"], "manCoverRating"), avg(opp["cb"], "zoneCoverRating"),

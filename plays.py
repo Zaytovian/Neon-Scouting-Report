@@ -113,9 +113,10 @@ def watch_list(books, off_key, my_def, qb_can_run, avoid_man=False):
     """Dangerous plays in THEIR offense book, with calls from MY defense book.
 
     avoid_man: their receivers outrun my corners, so only suggest zone calls.
+    If their book is unknown, the table lists my calls for each situation instead.
     """
-    o, d = books.get(key(off_key), {}).get("off"), books.get(key(my_def), {}).get("def")
-    if not o or not d:
+    o, d = books.get(key(off_key), {}).get("off") or [], books.get(key(my_def), {}).get("def")
+    if not d:
         return []
     call = lambda p: pick(d, p, 2, SUB, avoid=MAN if avoid_man else None)
     rows = [
@@ -129,6 +130,9 @@ def watch_list(books, off_key, my_def, qb_can_run, avoid_man=False):
     if qb_can_run:
         rows.insert(0, ("QB runs and options", pick(o, r"READ OPTION|\bOPTION\b|^QB |\bRPO\b"),
                         call(ZONE_SPY if avoid_man else r"\bSPY\b|CONTAIN") or call(r"COVER 3")))
+    if not o:
+        return ["| Against | Your call |", "|---|---|"] + \
+            [f"| {a} | {'<br>'.join(c)} |" for a, _, c in rows if c] + [""]
     return _table(("Watch for", "In their book", "Your call"), rows)
 
 
