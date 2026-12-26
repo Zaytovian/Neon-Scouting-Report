@@ -13,6 +13,7 @@ Optional env:
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 import playbook_data as pb
+import plays
 
 BASE = "https://neonsportz.com/api/leagues/"
 OL = ["LT", "LG", "C", "RG", "RT"]
@@ -98,7 +99,7 @@ def profile(players):
 
 
 def book_for(team_nick, env_name):
-    return (os.environ.get(env_name) or team_nick).strip().lower().replace(" ", "")
+    return plays.key(os.environ.get(env_name) or team_nick)
 
 
 def roster_table(name, p):
@@ -239,10 +240,15 @@ def main():
     opp_nick = (t.get("nickName") or "").lower()
     off_key = book_for(opp_nick, "OPP_OFF_BOOK")
     def_key = book_for(opp_nick, "OPP_DEF_BOOK")
-    my_off = (os.environ.get("MY_OFF_BOOK") or pb.MY_OFF_BOOK).lower()
-    my_def = (os.environ.get("MY_DEF_BOOK") or pb.MY_DEF_BOOK).lower()
-    opp_off_mix, opp_def_mix = pb.mix(off_key, "off"), pb.mix(def_key, "def")
-    my_off_mix, my_def_mix = pb.mix(my_off, "off") or {}, pb.mix(my_def, "def") or {}
+    my_off = plays.key(os.environ.get("MY_OFF_BOOK") or pb.MY_OFF_BOOK)
+    my_def = plays.key(os.environ.get("MY_DEF_BOOK") or pb.MY_DEF_BOOK)
+    books = plays.load()
+
+    def mix(book, side):
+        return plays.mix(books, book, side) or pb.mix(book, side)
+
+    opp_off_mix, opp_def_mix = mix(off_key, "off"), mix(def_key, "def")
+    my_off_mix, my_def_mix = mix(my_off, "off") or {}, mix(my_def, "def") or {}
 
     opp = profile(roster(root, t["abbrName"]))
     mine = profile(roster(root, me["abbrName"])) if me else None
@@ -251,19 +257,29 @@ def main():
          f"Assumed books: their offense = **{off_key}**, their defense = **{def_key}**; "
          f"yours = **{my_off} offense / {my_def} defense**. "
          "(If they run a different book, set the OPP_OFF_BOOK / OPP_DEF_BOOK workflow inputs.)", ""]
-    if off_key not in pb.BOOKS or def_key not in pb.BOOKS:
+    if not opp_off_mix or not opp_def_mix:
         L.append(f"_No playbook data for '{off_key}'/'{def_key}', so formation advice is skipped._")
         L.append("")
     L += roster_table(f"{t.get('nickName')}", opp) + [""]
     if mine:
         L += ["## How to defend their offense (your book + roster)", ""] + \
             ["- " + x for x in defend(opp, mine, opp_off_mix, my_def_mix, my_def)] + [""]
+        watch = plays.watch_list(books, off_key, my_def, ((opp["qb"] or {}).get("speedRating") or 0) >= 85)
+        if watch:
+            L += ["### Plays to watch for", "",
+                  "_These plays are in the book. The league data doesn't show how often they call them._", ""] + watch
         L += ["## How to attack their defense (your book + roster)", ""] + \
             ["- " + x for x in attack(opp, mine, opp_def_mix, my_off_mix, my_off)] + [""]
+        calls = plays.attack_list(books, my_off, avg(opp["cb"], "manCoverRating"), avg(opp["cb"], "zoneCoverRating"),
+                                  avg(opp["lb"], "zoneCoverRating"), avg(opp["dl"], "playerBestOvr"))
+        if calls:
+            L += ["### Plays to call", ""] + calls
     else:
         L.append("_Set MY_TEAM to your team abbreviation to compare rosters._")
-    L += ["_Formation data from madden.tools (Dec 24 2026). Play names inside each formation are not included; "
-          "look up the recommended concept in your book._", ""]
+    if books:
+        L += ["_Play names from Huddle.gg (Dec 25 2026). Suggestions are matched by play name, so check them in practice mode._", ""]
+    else:
+        L += ["_Formation data from madden.tools (Dec 24 2026). Play names were not available for this run._", ""]
     with open("report.md", "a") as f:
         f.write("\n".join(L))
     print("\n".join(L))
