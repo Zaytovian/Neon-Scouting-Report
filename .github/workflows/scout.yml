@@ -6,11 +6,83 @@ on:
         description: "Team name or abbreviation (e.g. Chiefs or KC)"
         required: true
       opp_off_book:
-        description: "Optional: opponent's OFFENSE book if not their own team's (e.g. bills)"
+        description: "Opponent's OFFENSE playbook"
         required: false
+        type: choice
+        default: Same as team
+        options:
+          - Same as team
+          - 49ers
+          - Bears
+          - Bengals
+          - Bills
+          - Broncos
+          - Browns
+          - Buccaneers
+          - Cardinals
+          - Chargers
+          - Chiefs
+          - Colts
+          - Commanders
+          - Cowboys
+          - Dolphins
+          - Eagles
+          - Falcons
+          - Giants
+          - Jaguars
+          - Jets
+          - Lions
+          - Packers
+          - Panthers
+          - Patriots
+          - Raiders
+          - Rams
+          - Ravens
+          - Saints
+          - Seahawks
+          - Steelers
+          - Texans
+          - Titans
+          - Vikings
       opp_def_book:
-        description: "Optional: opponent's DEFENSE book if not their own team's (e.g. vikings)"
+        description: "Opponent's DEFENSE playbook"
         required: false
+        type: choice
+        default: Same as team
+        options:
+          - Same as team
+          - 49ers
+          - Bears
+          - Bengals
+          - Bills
+          - Broncos
+          - Browns
+          - Buccaneers
+          - Cardinals
+          - Chargers
+          - Chiefs
+          - Colts
+          - Commanders
+          - Cowboys
+          - Dolphins
+          - Eagles
+          - Falcons
+          - Giants
+          - Jaguars
+          - Jets
+          - Lions
+          - Packers
+          - Panthers
+          - Patriots
+          - Raiders
+          - Rams
+          - Ravens
+          - Saints
+          - Seahawks
+          - Steelers
+          - Texans
+          - Titans
+          - Vikings
   issue_comment:
     types: [created]
 
