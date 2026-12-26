@@ -95,6 +95,8 @@ def pick(rows, pattern, n=3, prefer=(), avoid=None):
     return out
 
 
+MAN = r"\bMAN\b|COVER [01]\b|\bHOLE\b|ROBBER"
+ZONE_SPY = r"(COVER [2-6]|TAMPA 2|QUARTERS).*\b(SPY|CONTAIN)\b"
 SUB = ("Nickel", "Dime", "4-2-5", "3-3-5", "2-4-5", "Dollar")
 RUNS = r"\b(INSIDE ZONE|DUO|STRETCH|HB DIVE|POWER|COUNTER)\b"
 
@@ -107,33 +109,42 @@ def _table(head, rows):
         [f"| {a} | {'<br>'.join(b)} | {'<br>'.join(c)} |" for a, b, c in rows] + [""]
 
 
-def watch_list(books, off_key, my_def, qb_can_run):
-    """Dangerous plays in THEIR offense book, with calls from MY defense book."""
+def watch_list(books, off_key, my_def, qb_can_run, avoid_man=False):
+    """Dangerous plays in THEIR offense book, with calls from MY defense book.
+
+    avoid_man: their receivers outrun my corners, so only suggest zone calls.
+    """
     o, d = books.get(key(off_key), {}).get("off"), books.get(key(my_def), {}).get("def")
     if not o or not d:
         return []
-    call = lambda p: pick(d, p, 2, SUB)
+    call = lambda p: pick(d, p, 2, SUB, avoid=MAN if avoid_man else None)
     rows = [
         ("Deep shots", pick(o, r"VERTICAL|\bPOST\b|DEEP|SHOT", avoid=r"^(MTN |SHIFT )?PA\b"),
          call(r"COVER 4|QUARTERS|COVER 6")),
         ("Crossers", pick(o, r"\bMESH\b|CROSS|\bDRAG\b|\bDRIVE\b", avoid=r"^(MTN |SHIFT )?PA\b"),
          call(r"COVER 3|ROBBER|HOLE")),
         ("Play action", pick(o, r"^(MTN |SHIFT )?PA\b"), call(r"COVER 2|COVER 3")),
-        ("Screens", pick(o, r"SCREEN|BUBBLE|SWING"), call(r"COVER 1|2 MAN")),
+        ("Screens", pick(o, r"SCREEN|BUBBLE|SWING"), call(r"COVER 2|COVER 3" if avoid_man else r"COVER 1|2 MAN")),
     ]
     if qb_can_run:
         rows.insert(0, ("QB runs and options", pick(o, r"READ OPTION|\bOPTION\b|^QB |\bRPO\b"),
-                        call(r"\bSPY\b|CONTAIN") or call(r"COVER 3")))
+                        call(ZONE_SPY if avoid_man else r"\bSPY\b|CONTAIN") or call(r"COVER 3")))
     return _table(("Watch for", "In their book", "Your call"), rows)
 
 
-def attack_list(books, my_off, cb_man, cb_zone, lb_zone, line_ovr):
-    """Plays from MY offense book aimed at their weak spots."""
+def attack_list(books, my_off, cb_man, cb_zone, lb_zone, line_ovr, real_rush=False, star_safety=False):
+    """Plays from MY offense book aimed at their weak spots.
+
+    real_rush: they get plenty of sacks, so no long dropbacks, whatever the line's ratings say.
+    star_safety: a 90+ safety owns the deep middle, so no posts, seams or verticals.
+    """
     o = books.get(key(my_off), {}).get("off")
     if not o:
         return []
     L = []
+    middle = r"\bPOST\b|SEAM|VERTICAL" if star_safety else None
     def add(why, pattern, avoid=None):
+        avoid = "|".join(x for x in (avoid, middle) if x) or None
         got = pick(o, pattern, 3, avoid=avoid)
         if got:
             L.append(f"- **{why}:** " + "; ".join(got))
@@ -143,8 +154,13 @@ def attack_list(books, my_off, cb_man, cb_zone, lb_zone, line_ovr):
         add("Beat their man corners", r"\bMESH\b|CROSS|\bDRAG\b|WHIP")
     if lb_zone and lb_zone < 66:
         add("Pick on their linebackers", r"SEAM|\bSTICK\b|ANGLE|TEXAS")
-    if line_ovr and line_ovr < 80:
-        add("Take shots", r"VERTICAL|\bPOST\b|SHOT")
+    if real_rush:
+        add("Slow the pass rush", r"SCREEN")
+    elif line_ovr and line_ovr < 80:
+        if star_safety:
+            add("Take shots outside", r"CORNER|WHEEL|FADE|SLUGGO|DEEP OUT")
+        else:
+            add("Take shots", r"VERTICAL|\bPOST\b|SHOT")
     add("Quick throws", r"SLANT|SPACING|HITCH|\bSTICK\b")
     add("Runs", RUNS, avoid=r"\bPA\b|FAKE|\bRPO\b|ALERT")
     return L + [""] if L else []
