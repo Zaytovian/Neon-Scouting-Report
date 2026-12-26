@@ -6,11 +6,12 @@ on:
         description: "Team name or abbreviation (e.g. Chiefs or KC)"
         required: true
       opp_off_book:
-        description: "Opponent's OFFENSE playbook"
+        description: "Opponent's OFFENSE playbook (optional)"
         required: false
         type: choice
-        default: Same as team
+        default: Not sure
         options:
+          - Not sure
           - Same as team
           - 49ers
           - Bears
@@ -45,11 +46,12 @@ on:
           - Titans
           - Vikings
       opp_def_book:
-        description: "Opponent's DEFENSE playbook"
+        description: "Opponent's DEFENSE playbook (optional)"
         required: false
         type: choice
-        default: Same as team
+        default: Not sure
         options:
+          - Not sure
           - Same as team
           - 49ers
           - Bears
