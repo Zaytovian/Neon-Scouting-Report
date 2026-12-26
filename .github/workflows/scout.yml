@@ -35,6 +35,7 @@ jobs:
           MY_DEF_BOOK: ${{ vars.MY_DEF_BOOK }}
           OPP_OFF_BOOK: ${{ inputs.opp_off_book }}
           OPP_DEF_BOOK: ${{ inputs.opp_def_book }}
+          PLAYBOOK_TOKEN: ${{ secrets.PLAYBOOK_TOKEN }}
           INPUT_TEAM: ${{ inputs.team }}
           COMMENT: ${{ github.event.comment.body }}
         run: |
